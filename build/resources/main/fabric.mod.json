@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "create-polymer-patch",
+  "version": "1.0.0-beta+1.21.11",
+  "name": "Polymer Patch for Create",
+  "description": "Polymer Patch for Create Fly mod - enables server-side compatibility",
+  "authors": [
+    "Your Name"
+  ],
+  "contact": {
+    "homepage": "https://github.com/your-repo/create-polymer-patch",
+    "sources": "https://github.com/your-repo/create-polymer-patch"
+  },
+  "license": "MIT",
+  "icon": "assets/create-polymer-patch/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "eu.pb4.createpatch.impl.CreatePolymerPatch"
+    ]
+  },
+  "mixins": [
+    "create-polymer-patch.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "create": ">=6.0.0",
+    "minecraft": ">=1.21.11- <1.21.12-",
+    "java": ">=21",
+    "fabric-api": "*",
+    "polymer-core": "*"
+  }
+}

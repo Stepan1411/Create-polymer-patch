@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "eu.pb4.createpatch.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ServerGamePacketListenerImplMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
