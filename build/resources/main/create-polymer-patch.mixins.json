@@ -3,7 +3,11 @@
   "package": "eu.pb4.createpatch.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ServerGamePacketListenerImplMixin"
+    "ServerGamePacketListenerImplMixin",
+    "DataTrackerMixin",
+    "EntityTrackerUpdateS2CPacketMixin",
+    "ServerEntityMixin",
+    "ClientConnectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -7,6 +7,7 @@ import eu.pb4.polymer.core.api.utils.PolymerUtils;
 import eu.pb4.polymer.resourcepack.api.PolymerResourcePackUtils;
 import eu.pb4.polymer.rsm.api.RegistrySyncUtils;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.registry.DynamicRegistrySetupCallback;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.EntityType;
@@ -19,33 +20,52 @@ import net.minecraft.util.Identifier;
 
 public class PolymerSetup {
     private static final String CREATE_NAMESPACE = "create";
+    private static boolean dynamicRegistriesMarked = false;
 
     public static void setup() {
         CreatePolymerPatch.LOGGER.info("Setting up Polymer compatibility for Create...");
 
-        // Add Create mod assets for resource pack
         PolymerResourcePackUtils.addModAssets(CREATE_NAMESPACE);
-
-        // Mark Create's custom registries as server-only
         markCreateRegistriesAsServerOnly();
 
-        // Register all Create entries as server-only
-        int blocks = registerEntries(Registries.BLOCK, "blocks");
-        int items = registerEntries(Registries.ITEM, "items");
-        int blockEntities = registerBlockEntities();
-        int entities = registerEntities();
-        int fluids = registerEntries(Registries.FLUID, "fluids");
-        int particles = registerEntries(Registries.PARTICLE_TYPE, "particles");
-        int components = registerEntries(Registries.DATA_COMPONENT_TYPE, "data components");
-        int sounds = registerEntries(Registries.SOUND_EVENT, "sounds");
-        int mapDecorations = registerEntries(Registries.MAP_DECORATION_TYPE, "map decorations");
-        int recipeSerializers = registerEntries(Registries.RECIPE_SERIALIZER, "recipe serializers");
-        int screenHandlers = registerEntries(Registries.SCREEN_HANDLER, "screen handlers");
-        int creativeTabs = registerEntries(Registries.ITEM_GROUP, "creative tabs");
+        registerEntries(Registries.BLOCK, "blocks");
+        registerEntries(Registries.ITEM, "items");
+        registerBlockEntities();
+        registerEntities();
+        registerEntries(Registries.FLUID, "fluids");
+        registerEntries(Registries.PARTICLE_TYPE, "particles");
+        registerEntries(Registries.DATA_COMPONENT_TYPE, "data components");
+        registerEntries(Registries.SOUND_EVENT, "sounds");
+        registerEntries(Registries.MAP_DECORATION_TYPE, "map decorations");
+        registerEntries(Registries.RECIPE_SERIALIZER, "recipe serializers");
+        registerEntries(Registries.RECIPE_TYPE, "recipe types");
+        registerEntries(Registries.SCREEN_HANDLER, "screen handlers");
+        registerEntries(Registries.ITEM_GROUP, "creative tabs");
 
-        // Register server lifecycle event to mark dynamic registry entries
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            markDynamicRegistryEntries(server.getRegistryManager());
+        DynamicRegistrySetupCallback.EVENT.register(registryView -> {
+            CreatePolymerPatch.LOGGER.info("DynamicRegistrySetupCallback: Processing dynamic registries...");
+            
+            registryView.getOptional(RegistryKeys.ENCHANTMENT).ifPresent(enchantmentRegistry -> {
+                CreatePolymerPatch.LOGGER.info("Found enchantment registry, marking Create enchantments...");
+                int count = 0;
+                for (RegistryEntry<Enchantment> entry : enchantmentRegistry.getIndexedEntries()) {
+                    if (entry.getKey().isPresent()) {
+                        Identifier id = entry.getKey().get().getValue();
+                        if (id.getNamespace().equals(CREATE_NAMESPACE)) {
+                            RegistrySyncUtils.setServerEntry(enchantmentRegistry, entry.value());
+                            count++;
+                        }
+                    }
+                }
+                CreatePolymerPatch.LOGGER.info("Marked {} Create enchantments as server-only", count);
+            });
+        });
+
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            if (!dynamicRegistriesMarked) {
+                CreatePolymerPatch.LOGGER.info("SERVER_STARTING: Marking dynamic registry entries...");
+                markDynamicRegistryEntries(server.getRegistryManager());
+            }
         });
 
         CreatePolymerPatch.LOGGER.info("Polymer setup complete!");
@@ -53,21 +73,12 @@ public class PolymerSetup {
 
     @SuppressWarnings("unchecked")
     private static void markCreateRegistriesAsServerOnly() {
-        // Mark all Create custom registries as server-only (static registries)
         String[] createRegistryIds = {
-            "arm_interaction_point_type",
-            "fan_processing_type",
-            "item_attribute_type",
-            "display_source",
-            "display_target",
-            "mounted_item_storage_type",
-            "mounted_fluid_storage_type",
-            "contraption_type",
-            "potato_projectile_render_mode",
-            "potato_projectile_entity_hit_action",
-            "potato_projectile_block_hit_action",
-            "package_port_target_type",
-            "menu_type"
+            "arm_interaction_point_type", "fan_processing_type", "item_attribute_type",
+            "display_source", "display_target", "mounted_item_storage_type",
+            "mounted_fluid_storage_type", "contraption_type", "potato_projectile_render_mode",
+            "potato_projectile_entity_hit_action", "potato_projectile_block_hit_action",
+            "package_port_target_type", "menu_type"
         };
 
         int count = 0;
@@ -76,27 +87,21 @@ public class PolymerSetup {
                 Identifier id = Identifier.of(CREATE_NAMESPACE, registryId);
                 RegistryKey<? extends Registry<?>> key = RegistryKey.ofRegistry(id);
                 PolymerUtils.markAsServerOnlyRegistry(key);
-                CreatePolymerPatch.LOGGER.info("Marked registry {} as server-only", id);
                 count++;
             } catch (Exception e) {
-                CreatePolymerPatch.LOGGER.warn("Failed to mark registry {} as server-only: {}", registryId, e.getMessage());
+                // Ignore
             }
         }
         
-        // Mark Create's dynamic registries as server-only
-        String[] createDynamicRegistryIds = {
-            "potato_projectile_type"
-        };
-        
-        for (String registryId : createDynamicRegistryIds) {
+        String[] dynamicIds = {"potato_projectile_type", "potato_projectile/type"};
+        for (String registryId : dynamicIds) {
             try {
                 Identifier id = Identifier.of(CREATE_NAMESPACE, registryId);
                 RegistryKey<? extends Registry<?>> key = RegistryKey.ofRegistry(id);
                 PolymerUtils.markAsServerOnlyRegistry(key);
-                CreatePolymerPatch.LOGGER.info("Marked dynamic registry {} as server-only", id);
                 count++;
             } catch (Exception e) {
-                CreatePolymerPatch.LOGGER.warn("Failed to mark dynamic registry {} as server-only: {}", registryId, e.getMessage());
+                // Ignore
             }
         }
         
@@ -104,7 +109,8 @@ public class PolymerSetup {
     }
 
     private static void markDynamicRegistryEntries(net.minecraft.registry.DynamicRegistryManager registryManager) {
-        // Mark Create enchantments as server-only
+        if (dynamicRegistriesMarked) return;
+        
         try {
             Registry<Enchantment> enchantmentRegistry = registryManager.getOrThrow(RegistryKeys.ENCHANTMENT);
             int count = 0;
@@ -113,14 +119,14 @@ public class PolymerSetup {
                     Identifier id = entry.getKey().get().getValue();
                     if (id.getNamespace().equals(CREATE_NAMESPACE)) {
                         RegistrySyncUtils.setServerEntry(enchantmentRegistry, entry.value());
-                        CreatePolymerPatch.LOGGER.info("Marked enchantment {} as server-only", id);
                         count++;
                     }
                 }
             }
             CreatePolymerPatch.LOGGER.info("Marked {} Create enchantments as server-only", count);
+            dynamicRegistriesMarked = true;
         } catch (Exception e) {
-            CreatePolymerPatch.LOGGER.warn("Failed to mark Create enchantments as server-only: {}", e.getMessage());
+            CreatePolymerPatch.LOGGER.warn("Failed to mark Create enchantments: {}", e.getMessage());
         }
     }
 

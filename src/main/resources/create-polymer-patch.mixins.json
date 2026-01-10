@@ -4,7 +4,10 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ServerGamePacketListenerImplMixin",
-    "DynamicRegistriesS2CPacketAccessor"
+    "DataTrackerMixin",
+    "EntityTrackerUpdateS2CPacketMixin",
+    "ServerEntityMixin",
+    "ClientConnectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1
